@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KeepTik Downloader</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <meta name="description" content="Download TikTok videos instantly with automatic preview">
+    <meta name="keywords" content="TikTok, Downloader, Video, Preview, Download, KeepTik">
+    <meta name="author" content="KeepTik">
+    <meta property="og:title" content="KeepTik Downloader - TikTok Video Downloader">
+    <meta property="og:description" content="Download TikTok videos instantly with automatic preview">
+</head>
+
+<body>
+    <div class="container">
+        <!-- Header Section -->
+        <header class="header">
+            <h1 class="title">KeepTik Downloader</h1>
+            <p class="tagline">Download TikTok videos instantly with automatic preview</p>
+        </header>
+
+        <!-- URL Input Section -->
+        <div class="url-section">
+            <div class="input-container">
+                <div class="input-label">
+                    <span class="music-icon">♪</span>
+                    <span>Enter TikTok URL</span>
+                </div>
+                <div class="input-group">
+                    <input 
+                        type="url" 
+                        id="tiktokUrl" 
+                        placeholder="Paste your TikTok URL here..." 
+                        autocomplete="off"
+                    >
+                    <button type="button" id="previewBtn" class="preview-btn">
+                        Preview
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="loading-spinner" style="display: none;">
+            <div class="spinner"></div>
+            <p>Loading preview...</p>
+        </div>
+
+        <!-- Video Preview Section -->
+        <div id="videoPreview" class="video-preview" style="display: none;">
+            <div class="video-container">
+                <video id="videoPlayer" controls>
+                    Your browser does not support the video tag.
+                </video>
+                <div class="video-info">
+                    <h3 id="videoTitle" class="video-title"></h3>
+                    <p id="videoAuthor" class="video-author"></p>
+                    <button id="downloadBtn" class="download-btn">
+                        <span class="download-icon">⬇</span>
+                        Download Video
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feature Cards Section -->
+        <div class="features-section">
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <div class="play-icon">▶</div>
+                </div>
+                <h3>Auto Preview</h3>
+                <p>Automatically previews videos when you paste a URL</p>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <div class="download-icon">⬇</div>
+                </div>
+                <h3>Fast Download</h3>
+                <p>Download videos in high quality with one click</p>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">
+                    <div class="music-icon">♪♪♪</div>
+                </div>
+                <h3>No Watermark</h3>
+                <p>Downloads clean videos without TikTok watermarks</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const urlInput = document.getElementById('tiktokUrl');
+        const previewBtn = document.getElementById('previewBtn');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const videoPreview = document.getElementById('videoPreview');
+        const videoPlayer = document.getElementById('videoPlayer');
+        const videoTitle = document.getElementById('videoTitle');
+        const videoAuthor = document.getElementById('videoAuthor');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        let currentVideoUrl = '';
+
+        // Auto-preview functionality
+        let previewTimeout;
+        urlInput.addEventListener('input', function() {
+            clearTimeout(previewTimeout);
+            const url = this.value.trim();
+            
+            if (url && isValidTikTokUrl(url)) {
+                previewTimeout = setTimeout(() => {
+                    previewVideo(url);
+                }, 1000); // 1 second delay
+            } else {
+                hideVideoPreview();
+            }
+        });
+
+        // Manual preview button
+        previewBtn.addEventListener('click', function() {
+            const url = urlInput.value.trim();
+            if (url) {
+                previewVideo(url);
+            }
+        });
+
+        // Enter key to preview
+        urlInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const url = this.value.trim();
+                if (url) {
+                    previewVideo(url);
+                }
+            }
+        });
+
+        // Download button
+        downloadBtn.addEventListener('click', function() {
+            if (currentVideoUrl) {
+                downloadVideo(currentVideoUrl);
+            }
+        });
+
+        // Functions
+        function isValidTikTokUrl(url) {
+            const pattern = /^https?:\/\/(?:www\.)?tiktok\.com\/@[\w.-]+\/video\/\d+/;
+            return pattern.test(url);
+        }
+
+        function showLoading() {
+            loadingSpinner.style.display = 'flex';
+            hideVideoPreview();
+        }
+
+        function hideLoading() {
+            loadingSpinner.style.display = 'none';
+        }
+
+        function showVideoPreview() {
+            videoPreview.style.display = 'block';
+        }
+
+        function hideVideoPreview() {
+            videoPreview.style.display = 'none';
+        }
+
+        async function previewVideo(url) {
+            showLoading();
+            
+            try {
+                const response = await fetch('/api/preview', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    // Update video player
+                    videoPlayer.src = data.video_url;
+                    videoTitle.textContent = data.title;
+                    videoAuthor.textContent = `by ${data.author}`;
+                    currentVideoUrl = url;
+                    
+                    // Show preview
+                    showVideoPreview();
+                } else {
+                    showError(data.error || 'Failed to preview video. Please check the URL and try again.');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showError('Failed to preview video. Please check your internet connection and try again.');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function downloadVideo(url) {
+            try {
+                // Show loading state on download button
+                const originalText = downloadBtn.innerHTML;
+                downloadBtn.innerHTML = '<span class="download-icon">⏳</span> Downloading...';
+                downloadBtn.disabled = true;
+
+                const response = await fetch(`/api/download?url=${encodeURIComponent(url)}`);
+                
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const downloadUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = downloadUrl;
+                    a.download = `${videoTitle.textContent || 'tiktok-video'}.mp4`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(downloadUrl);
+                    showSuccess('Video downloaded successfully!');
+                } else {
+                    const errorData = await response.json();
+                    showError(errorData.error || 'Failed to download video. Please try again.');
+                }
+            } catch (error) {
+                console.error('Download error:', error);
+                showError('Failed to download video. Please try again.');
+            } finally {
+                // Restore download button
+                downloadBtn.innerHTML = '<span class="download-icon">⬇</span> Download Video';
+                downloadBtn.disabled = false;
+            }
+        }
+
+        // Error and success notification functions
+        function showError(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification error';
+            notification.innerHTML = `
+                <span class="notification-icon">⚠</span>
+                <span class="notification-text">${message}</span>
+                <button class="notification-close" onclick="this.parentElement.remove()">×</button>
+            `;
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+
+        function showSuccess(message) {
+            const notification = document.createElement('div');
+            notification.className = 'notification success';
+            notification.innerHTML = `
+                <span class="notification-icon">✓</span>
+                <span class="notification-text">${message}</span>
+                <button class="notification-close" onclick="this.parentElement.remove()">×</button>
+            `;
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 3 seconds
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 3000);
+        }
+
+        // Focus on URL input when page loads
+        window.addEventListener('load', function() {
+            urlInput.focus();
+        });
+    </script>
+</body>
+</html>
